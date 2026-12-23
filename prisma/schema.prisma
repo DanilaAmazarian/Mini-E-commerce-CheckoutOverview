@@ -1,0 +1,43 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Product {
+  id     Int         @id @default(autoincrement())
+  title  String
+  artist String
+  genre  String
+  price  Int
+  stock  Int
+  items  OrderItem[]
+}
+
+enum Status {
+  PLACED
+  SHIPPED
+  CANCELLED
+}
+
+model Order {
+  id        String      @id @default(uuid())
+  status    Status      @default(PLACED)
+  total     Int
+  createdAt DateTime    @default(now())
+  items     OrderItem[]
+}
+
+model OrderItem {
+  orderId   String
+  productId Int
+  quantity  Int
+  unitPrice Int
+  order     Order   @relation(fields: [orderId], references: [id])
+  product   Product @relation(fields: [productId], references: [id])
+
+  @@id([orderId, productId])
+}
