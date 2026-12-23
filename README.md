@@ -1,30 +1,81 @@
-# Side B
+# Side B — Mini E-commerce Checkout
 
-A small vinyl store built with TypeScript, React, Vite, Express, Prisma and PostgreSQL. One npm project covers the UI and API.
+Browse vinyl records, manage a persistent shopping bag and place orders. The app uses React, TypeScript, Express, Prisma and PostgreSQL.
 
-## Run with Docker Compose
+## Quick start with Docker
 
-Start Docker Desktop or Docker Engine with Compose v2. On first setup, copy the environment template from the repository root.
+You need Git and a running Docker Desktop or Docker Engine with Compose v2. Docker handles Node.js, PostgreSQL, migrations and the frontend build.
 
-```powershell
-Copy-Item .env.example .env
+### 1. Clone the project
+
+```sh
+git clone https://github.com/DanilaAmazarian/Mini-E-commerce-CheckoutOverview.git
+cd Mini-E-commerce-CheckoutOverview
 ```
 
-On macOS or Linux use `cp .env.example .env`. Set `POSTGRES_PASSWORD` in `.env` to a random URL-safe password (letters, digits, underscores and hyphens). Keep the file private. Leave the variable references in `DATABASE_URL` intact for local Prisma commands.
+### 2. Configure the environment
 
-If you already have a PostgreSQL volume, keep its original username, password and database name in `.env`. Changing initialization variables does not change existing database credentials.
+On first setup, copy the template using the command for your shell. Skip the copy if you already have a local `.env`.
+
+| Shell | Command |
+| --- | --- |
+| Windows PowerShell | `Copy-Item .env.example .env` |
+| macOS or Linux | `cp .env.example .env` |
+
+For a new database, replace the `POSTGRES_PASSWORD` placeholder in `.env` with a random password using letters, digits, underscores and hyphens. Leave the variable references in `DATABASE_URL` intact. Keep `.env` private.
+
+For an existing database volume, use the original `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`. Editing these values does not change credentials stored in PostgreSQL.
+
+### 3. Start the store
 
 ```sh
 docker compose up -d --build --wait
 ```
 
-Open [the store](http://127.0.0.1:8080). Nginx serves the built frontend and proxies `/api` to Express. The API waits for PostgreSQL, applies migrations and starts before Nginx. The initial migrations include eight sample records.
+Open [Side B](http://127.0.0.1:8080) or inspect the [catalog JSON](http://127.0.0.1:8080/api/products). The first build may take several minutes. The API applies migrations automatically and the initial catalog contains eight records. Nginx serves the frontend and forwards `/api` requests to Express.
 
-Use `docker compose logs api` to inspect startup and `docker compose down` to stop the stack. The named volume retains orders and stock. To connect with DBeaver, use `127.0.0.1`, the port in `DB_PORT` (default 5438) and the PostgreSQL values in `.env`.
+Run the same command after pulling code changes to rebuild the images.
 
-## Local development with hot reload
+## Verify checkout
 
-With the same `.env`, Node.js 24 and npm, run the database in Docker and the application on the host.
+1. Add two copies of an available record. Reload the page and check that the bag still contains both.
+2. Change the quantity, place the order and copy the order ID from the confirmation.
+3. Replace `<id>` in `http://127.0.0.1:8080/api/orders/<id>` with that ID. Check the saved items, total in cents and `PLACED` status.
+
+### Run tests in Docker
+
+With the stack running, execute the full suite from the project root.
+
+```sh
+docker compose exec api npm test
+```
+
+To run only the concurrent checkout test, use
+
+```sh
+docker compose exec api npm test -- backend/orders.test.ts -t "sells the last copy once"
+```
+
+The test sends two simultaneous orders for the last copy of a test product. It expects one `201 Created`, one `409 Conflict` and zero remaining stock. Vitest reports one passing test and skips the other tests in that file. Tests create and clean up their own data. Use a development database only.
+
+## Manage the stack
+
+| Task | Command |
+| --- | --- |
+| Check services | `docker compose ps` |
+| View startup and migration logs | `docker compose logs api` |
+| Stop services and keep orders and stock | `docker compose down` |
+| Restart existing images | `docker compose up -d --wait` |
+
+If a port is busy, change `WEB_PORT` (default 8080) or `DB_PORT` (default 5438) in `.env` and rerun the start command. Use the new web port in the URLs above.
+
+### Connect with DBeaver
+
+Select PostgreSQL and use host `127.0.0.1`, port `DB_PORT`, database `POSTGRES_DB`, username `POSTGRES_USER` and password `POSTGRES_PASSWORD`. Read the values from your local `.env`. The tables are in the `public` schema.
+
+## Optional local development with hot reload
+
+After configuring `.env`, install Node.js 24 with npm. Run PostgreSQL in Docker and the development servers on the host.
 
 ```sh
 npm ci
@@ -33,27 +84,7 @@ npm run setup
 npm run dev
 ```
 
-Open [the store](http://localhost:5173). Vite proxies /api to 127.0.0.1:3001. PostgreSQL listens on 127.0.0.1:5438. Stop the development servers with Ctrl+C and the database with `docker compose down`. The named volume retains orders and stock.
-
-## Verification
-
-- Run `docker compose exec api npm test` in Docker or `npm test` after local setup. Use a development database only. Tests create and clean up their own products and orders.
-- `npm run build` type-checks both sides and builds the frontend into dist.
-- Try adding a record twice, reloading, changing the quantity and placing an order. Copy the confirmation ID and open /api/orders/ID to verify persistence.
-
-### Verify concurrent purchases
-
-Complete the local setup through `npm run setup` and leave PostgreSQL running. Supertest starts the API for the test, so you can skip `npm run dev`.
-
-From the repository root, run the last-copy test against the development database.
-
-```sh
-npm test -- backend/orders.test.ts -t "sells the last copy once"
-```
-
-The test creates a product with one copy in stock and sends two concurrent `POST /api/orders` requests for that copy. It passes when one request returns `201 Created`, the other returns `409 Conflict`, and the final stock is zero. Either request can succeed.
-
-Vitest reports one passing test and skips the other tests in the file. The suite removes its test orders and products afterward.
+Open [Vite](http://localhost:5173). It proxies `/api` to Express at `127.0.0.1:3001`. Run `npm test` for the full suite or `npm run build` to type-check both sides and build the frontend. Stop the development servers with Ctrl+C.
 
 ## API and design
 
