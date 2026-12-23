@@ -2,25 +2,42 @@
 
 A small vinyl store built with TypeScript, React, Vite, Express, Prisma and PostgreSQL. One npm project covers the UI and API.
 
-## Local development
+## Run with Docker Compose
 
-Use Node.js 24, npm and Docker with Compose v2. Start Docker Desktop first. From the repository root in PowerShell run
+Start Docker Desktop or Docker Engine with Compose v2. On first setup, copy the environment template from the repository root.
 
 ```powershell
 Copy-Item .env.example .env
+```
+
+On macOS or Linux use `cp .env.example .env`. Set `POSTGRES_PASSWORD` in `.env` to a random URL-safe password (letters, digits, underscores and hyphens). Keep the file private. Leave the variable references in `DATABASE_URL` intact for local Prisma commands.
+
+If you already have a PostgreSQL volume, keep its original username, password and database name in `.env`. Changing initialization variables does not change existing database credentials.
+
+```sh
+docker compose up -d --build --wait
+```
+
+Open [the store](http://127.0.0.1:8080). Nginx serves the built frontend and proxies `/api` to Express. The API waits for PostgreSQL, applies migrations and starts before Nginx. The initial migrations include eight sample records.
+
+Use `docker compose logs api` to inspect startup and `docker compose down` to stop the stack. The named volume retains orders and stock. To connect with DBeaver, use `127.0.0.1`, the port in `DB_PORT` (default 5438) and the PostgreSQL values in `.env`.
+
+## Local development with hot reload
+
+With the same `.env`, Node.js 24 and npm, run the database in Docker and the application on the host.
+
+```sh
 npm ci
-docker compose up -d --wait
+docker compose up -d --wait db
 npm run setup
 npm run dev
 ```
-
-On macOS or Linux use `cp .env.example .env` for the first step. Setup generates the Prisma client and applies pending migrations, including eight sample records on first run.
 
 Open [the store](http://localhost:5173). Vite proxies /api to 127.0.0.1:3001. PostgreSQL listens on 127.0.0.1:5438. Stop the development servers with Ctrl+C and the database with `docker compose down`. The named volume retains orders and stock.
 
 ## Verification
 
-- `npm test` runs Vitest and Supertest against the configured local database after setup. Use a development database only. Tests create and clean up their own products and orders.
+- Run `docker compose exec api npm test` in Docker or `npm test` after local setup. Use a development database only. Tests create and clean up their own products and orders.
 - `npm run build` type-checks both sides and builds the frontend into dist.
 - Try adding a record twice, reloading, changing the quantity and placing an order. Copy the confirmation ID and open /api/orders/ID to verify persistence.
 

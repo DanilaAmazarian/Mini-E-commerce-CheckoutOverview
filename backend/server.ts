@@ -1,4 +1,3 @@
 import { app } from "./app";
-app.listen(3001, "127.0.0.1", () =>
-  console.log("API on http://127.0.0.1:3001"),
-);
+const host = process.env.HOST ?? "127.0.0.1";
+app.listen(3001, host, () => console.log(`API on http://${host}:3001`));
