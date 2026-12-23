@@ -24,6 +24,20 @@ Open [the store](http://localhost:5173). Vite proxies /api to 127.0.0.1:3001. Po
 - `npm run build` type-checks both sides and builds the frontend into dist.
 - Try adding a record twice, reloading, changing the quantity and placing an order. Copy the confirmation ID and open /api/orders/ID to verify persistence.
 
+### Verify concurrent purchases
+
+Complete the local setup through `npm run setup` and leave PostgreSQL running. Supertest starts the API for the test, so you can skip `npm run dev`.
+
+From the repository root, run the last-copy test against the development database.
+
+```sh
+npm test -- backend/orders.test.ts -t "sells the last copy once"
+```
+
+The test creates a product with one copy in stock and sends two concurrent `POST /api/orders` requests for that copy. It passes when one request returns `201 Created`, the other returns `409 Conflict`, and the final stock is zero. Either request can succeed.
+
+Vitest reports one passing test and skips the other tests in the file. The suite removes its test orders and products afterward.
+
 ## API and design
 
 - GET /api/products returns the available catalog including sold-out records.

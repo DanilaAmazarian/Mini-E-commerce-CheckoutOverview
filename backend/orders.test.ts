@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import request from "supertest";
-import { app, db } from "./app";
+import { app } from "./app";
+import { db } from "./db";
 
 let a: number, b: number;
 const create = (stock: number) =>
@@ -33,6 +34,28 @@ const post = (...items: unknown[]) =>
 const line = (productId: number, quantity = 1) => ({ productId, quantity });
 const stock = async (id: number) =>
   (await db.product.findUniqueOrThrow({ where: { id } })).stock;
+
+it("lists products in ascending ID order", async () => {
+  const { body } = await request(app).get("/api/products").expect(200);
+  const ids = body.map((product: { id: number }) => product.id);
+  expect(ids).toContain(a);
+  expect(ids).toContain(b);
+  expect(ids.indexOf(a)).toBeLessThan(ids.indexOf(b));
+});
+
+it("returns 404 for an unknown order", async () => {
+  await request(app)
+    .get("/api/orders/missing")
+    .expect(404, { error: "Order not found" });
+});
+
+it("rejects malformed JSON before checkout", async () => {
+  await request(app)
+    .post("/api/orders")
+    .type("json")
+    .send("{")
+    .expect(400, { error: "Invalid request" });
+});
 
 it("persists server prices and decrements stock", async () => {
   const before = await stock(a);
